@@ -21,8 +21,18 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = sessionStorage.getItem('adukkalai_theme_v1') || localStorage.getItem('adukkalai_theme_v1');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#F8F9F7] text-[#171C18] antialiased selection:bg-[#1E5631]/15 selection:text-[#1E5631]">
+  <body class="bg-[#F8F9F7] text-[#171C18] dark:bg-[#111512] dark:text-[#EFF3EF] antialiased selection:bg-[#1E5631]/15 selection:text-[#1E5631] dark:selection:bg-[#3CA360]/25 dark:selection:text-[#A8F0BE]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

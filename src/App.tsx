@@ -42,8 +42,23 @@ import { SessionProfileModal } from './components/SessionProfileModal';
 import { TimersView } from './components/TimersView';
 import { TopNav } from './components/TopNav';
 
+const THEME_STORAGE_KEY = 'adukkalai_theme_v1';
+
+function loadInitialTheme(): 'light' | 'dark' {
+  try {
+    if (typeof window === 'undefined') return 'light';
+    const saved =
+      window.sessionStorage.getItem(THEME_STORAGE_KEY) ||
+      window.localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export default function App() {
   const [store, setStore] = useState<StoreSnapshot>(() => loadStoreSnapshot());
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadInitialTheme());
   const [activeTab, setActiveTab] = useState<AppTab>('planner');
   const [activeWeek, setActiveWeek] = useState<WeekKey>('thisWeek');
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
@@ -63,6 +78,21 @@ export default function App() {
   useEffect(() => {
     persistStoreSnapshot(store);
   }, [store]);
+
+  // Sync dark mode class and persist across reloads
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    }
+    try {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem(THEME_STORAGE_KEY, theme);
+        window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
 
   // Keep page heading in view when switching primary views
   useEffect(() => {
@@ -404,7 +434,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9F7] text-[#171C18]">
+    <div className="min-h-screen bg-[#F8F9F7] text-[#171C18] transition-colors duration-200 dark:bg-[#111512] dark:text-[#EFF3EF]">
       <TopNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -413,6 +443,8 @@ export default function App() {
         onOpenProfileModal={() => setProfileModalOpen(true)}
         runningTimersCount={runningTimersCount}
         uncheckedGroceryCount={visibleUncheckedGroceries}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
       />
 
       {activeTab !== 'timers' && (
@@ -520,6 +552,8 @@ export default function App() {
         isOpen={profileModalOpen}
         profiles={store.profiles}
         activeProfile={activeProfile}
+        theme={theme}
+        onChangeTheme={setTheme}
         onClose={() => setProfileModalOpen(false)}
         onSelectProfile={handleSelectProfile}
         onCreateProfile={handleCreateProfile}

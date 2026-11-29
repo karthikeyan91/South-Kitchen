@@ -9,12 +9,12 @@ interface EditorialDishArtProps {
 }
 
 const MOTIF_BG: Record<EditorialArtMotif, string> = {
-  'curry-leaf': 'bg-[#EDF2EC] text-[#1E5631]',
-  'clay-pot': 'bg-[#F3EFE8] text-[#5C4026]',
-  'mortar-pestle': 'bg-[#EFEFF0] text-[#353C38]',
-  'lemon-rice': 'bg-[#F6F2E4] text-[#7A5912]',
-  'spinach-dal': 'bg-[#EAF1EC] text-[#1F4F35]',
-  'batter-vessel': 'bg-[#F1F1EE] text-[#3B423D]',
+  'curry-leaf': 'bg-[#EDF2EC] text-[#1E5631] dark:bg-[#1C2A21] dark:text-[#86DFA3]',
+  'clay-pot': 'bg-[#F3EFE8] text-[#5C4026] dark:bg-[#27201A] dark:text-[#DFB78D]',
+  'mortar-pestle': 'bg-[#EFEFF0] text-[#353C38] dark:bg-[#222724] dark:text-[#C8D2CA]',
+  'lemon-rice': 'bg-[#F6F2E4] text-[#7A5912] dark:bg-[#2A2416] dark:text-[#ECC773]',
+  'spinach-dal': 'bg-[#EAF1EC] text-[#1F4F35] dark:bg-[#192820] dark:text-[#82D9A2]',
+  'batter-vessel': 'bg-[#F1F1EE] text-[#3B423D] dark:bg-[#212622] dark:text-[#CDD6CE]',
 };
 
 export function EditorialDishArt({
