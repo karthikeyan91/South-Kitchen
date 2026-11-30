@@ -87,10 +87,11 @@ export function RecipesView({
         </p>
       </div>
 
-      {/* Full Dietary Preference Filter Bar */}
+      {/* Compact Collapsible Dietary Preference Filter Bar */}
       <DietaryFilterBar
         preferences={preferences}
         onUpdatePreferences={onUpdatePreferences}
+        compact
       />
 
       {/* Search, Meal Type, and Region Filter Controls */}

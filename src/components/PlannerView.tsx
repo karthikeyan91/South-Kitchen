@@ -2,12 +2,16 @@ import { FormEvent, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
-  BookmarkPlus,
+  Bookmark,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Plus,
   RefreshCw,
   ShoppingBasket,
+  Sparkles,
+  Timer,
 } from 'lucide-react';
 import { DAY_ORDER, HERO_IMAGE, MEAL_SLOTS } from '../data/recipes';
 import {
@@ -23,6 +27,8 @@ import {
   countPlannedMeals,
   derivePrepAheadTasks,
   getDietaryConflicts,
+  getTodayDayKey,
+  QuickPlanPreset,
 } from '../utils/mealPlanner';
 import { DietaryFilterBar } from './DietaryFilterBar';
 
@@ -41,8 +47,37 @@ interface PlannerViewProps {
   onCopyThisWeekToNext: () => void;
   onSaveTemplate: (name: string) => void;
   onApplyTemplate: (templateId: string) => void;
+  onAutoPlanWeek: (preset: QuickPlanPreset) => void;
+  onQuickStartTimer: (label: string, minutes: number, recipeTitle: string) => void;
   onNavigateToGroceries: () => void;
 }
+
+const AUTO_PLAN_PRESETS: Array<{
+  key: QuickPlanPreset;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    key: 'easy30',
+    title: 'Quick <30m Week',
+    subtitle: 'Fast weeknight tiffin & one-pot meals',
+  },
+  {
+    key: 'classic',
+    title: 'Classic South Indian',
+    subtitle: 'Balanced Tamil, Kerala, Karnataka & Andhra',
+  },
+  {
+    key: 'kidFriendly',
+    title: 'Kid-Friendly Mild',
+    subtitle: 'Gentle spice levels & comforting staples',
+  },
+  {
+    key: 'jain',
+    title: 'No Onion & Garlic',
+    subtitle: 'Satvik & Jain-friendly homestyle dishes',
+  },
+];
 
 export function PlannerView({
   activeWeek,
@@ -59,11 +94,16 @@ export function PlannerView({
   onCopyThisWeekToNext,
   onSaveTemplate,
   onApplyTemplate,
+  onAutoPlanWeek,
+  onQuickStartTimer,
   onNavigateToGroceries,
 }: PlannerViewProps) {
-  const [selectedMobileDay, setSelectedMobileDay] = useState<DayKey>('mon');
+  const todayKey = useMemo(() => getTodayDayKey(), []);
+  const [selectedMobileDay, setSelectedMobileDay] = useState<DayKey>(todayKey);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [showTemplateForm, setShowTemplateForm] = useState(false);
+  const [showAutoPlan, setShowAutoPlan] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showAllPrep, setShowAllPrep] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [statusFeedback, setStatusFeedback] = useState<string | null>(null);
 
@@ -74,17 +114,26 @@ export function PlannerView({
   );
 
   const plannedCount = useMemo(() => countPlannedMeals(weekPlan), [weekPlan]);
+  const visiblePrepTasks = showAllPrep ? prepAheadTasks : prepAheadTasks.slice(0, 3);
 
   const showToast = (msg: string) => {
     setStatusFeedback(msg);
     window.setTimeout(() => {
       setStatusFeedback((curr) => (curr === msg ? null : curr));
-    }, 3000);
+    }, 3200);
   };
 
   const handleCopyNext = () => {
     onCopyThisWeekToNext();
     showToast('Copied this week’s menu into Next Week.');
+  };
+
+  const handleAutoPlan = (preset: QuickPlanPreset, label: string) => {
+    onAutoPlanWeek(preset);
+    setShowAutoPlan(false);
+    showToast(
+      `Filled ${activeWeek === 'thisWeek' ? 'This Week' : 'Next Week'} with "${label}".`
+    );
   };
 
   const handleTemplateSubmit = (e: FormEvent) => {
@@ -93,26 +142,42 @@ export function PlannerView({
     if (!trimmed) return;
     onSaveTemplate(trimmed);
     setTemplateName('');
-    setShowTemplateForm(false);
+    setShowTemplates(false);
     showToast(`Saved "${trimmed}" for future weeks.`);
   };
 
   const handleApplyTemplate = (template: PlanTemplate) => {
     onApplyTemplate(template.id);
-    showToast(`Applied "${template.name}" to ${activeWeek === 'thisWeek' ? 'This Week' : 'Next Week'}.`);
+    setShowTemplates(false);
+    showToast(
+      `Applied "${template.name}" to ${activeWeek === 'thisWeek' ? 'This Week' : 'Next Week'}.`
+    );
   };
 
   const renderDayCard = (day: { key: DayKey; short: string; full: string }) => {
     const meals = weekPlan[day.key];
+    const isToday = activeWeek === 'thisWeek' && day.key === todayKey;
+
     return (
       <article
         key={day.key}
-        className="flex flex-col rounded-2xl border border-[#E4E8E2] bg-white p-4 sm:p-5 dark:border-[#2A332D] dark:bg-[#191F1B]"
+        className={`flex flex-col rounded-2xl border bg-white p-4 sm:p-5 dark:bg-[#191F1B] ${
+          isToday
+            ? 'border-[#1E5631]/45 ring-1 ring-[#1E5631]/15 dark:border-[#499C66]/55 dark:ring-[#499C66]/20'
+            : 'border-[#E4E8E2] dark:border-[#2A332D]'
+        }`}
       >
         <div className="flex items-baseline justify-between border-b border-[#ECEFEA] pb-3 dark:border-[#262F29]">
-          <h3 className="font-display text-lg font-semibold text-[#171C18] dark:text-[#EFF3EF]">
-            {day.full}
-          </h3>
+          <div className="flex items-baseline gap-2">
+            <h3 className="font-display text-lg font-semibold text-[#171C18] dark:text-[#EFF3EF]">
+              {day.full}
+            </h3>
+            {isToday && (
+              <span className="text-xs font-semibold text-[#1E5631] dark:text-[#6FD090]">
+                Today
+              </span>
+            )}
+          </div>
           <span className="font-mono text-xs tabular-nums text-[#545E56] dark:text-[#A3AEA5]">
             {MEAL_SLOTS.filter((s) => Boolean(meals[s.key])).length}/3 meals
           </span>
@@ -123,6 +188,7 @@ export function PlannerView({
             const recipeId = meals[slot.key];
             const recipe = recipeId ? recipeMap.get(recipeId) : undefined;
             const conflicts = recipe ? getDietaryConflicts(recipe, preferences) : [];
+            const quickStep = recipe?.steps.find((s) => s.timerMinutes);
 
             return (
               <div key={slot.key} className="py-3 first:pt-1 last:pb-1">
@@ -132,32 +198,53 @@ export function PlannerView({
                     <span aria-hidden="true"> · </span>
                     <span className="font-mono tabular-nums">{slot.timeHint}</span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onOpenMealPicker(day.key, slot.key)}
-                    aria-label={
-                      recipe
-                        ? `Swap ${day.full} ${slot.label}`
-                        : `Add meal for ${day.full} ${slot.label}`
-                    }
-                    className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-xs font-semibold text-[#1E5631] hover:bg-[#EFF5F0] cursor-pointer whitespace-nowrap dark:text-[#6FD090] dark:hover:bg-[#223228]"
-                  >
-                    {recipe ? (
-                      <>
-                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        <span>Swap</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Add</span>
-                      </>
+
+                  <div className="flex items-center gap-1">
+                    {recipe && quickStep?.timerMinutes && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onQuickStartTimer(
+                            quickStep.timerLabel ?? recipe.title,
+                            quickStep.timerMinutes!,
+                            recipe.title
+                          )
+                        }
+                        aria-label={`Start ${quickStep.timerMinutes} minute timer for ${recipe.title}`}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-xs font-semibold text-[#8A5A08] hover:bg-[#FBF4E4] cursor-pointer whitespace-nowrap dark:text-[#E6B04B] dark:hover:bg-[#292317]"
+                      >
+                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="font-mono tabular-nums">{quickStep.timerMinutes}m</span>
+                      </button>
                     )}
-                  </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenMealPicker(day.key, slot.key)}
+                      aria-label={
+                        recipe
+                          ? `Swap ${day.full} ${slot.label}`
+                          : `Add meal for ${day.full} ${slot.label}`
+                      }
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md px-2 text-xs font-semibold text-[#1E5631] hover:bg-[#EFF5F0] cursor-pointer whitespace-nowrap dark:text-[#6FD090] dark:hover:bg-[#223228]"
+                    >
+                      {recipe ? (
+                        <>
+                          <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          <span>Swap</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 {recipe ? (
-                  <div className="mt-1.5">
+                  <div className="mt-1">
                     <button
                       type="button"
                       onClick={() => onOpenRecipe(recipe)}
@@ -196,48 +283,61 @@ export function PlannerView({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      {/* Editorial 2-Column Hero Split (items-stretch on lg, clean single primary anchor) */}
+    <div className="space-y-5 sm:space-y-6">
+      {/* Compact, Action-First Family Kitchen Header (keeps meals immediately visible above the fold) */}
       <section className="overflow-hidden rounded-2xl border border-[#E4E8E2] bg-white dark:border-[#2A332D] dark:bg-[#191F1B]">
         <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
-          <div className="flex flex-col justify-between p-5 sm:p-7 lg:col-span-6 lg:p-8">
+          <div className="flex flex-col justify-between p-4 sm:p-6 lg:col-span-8">
             <div>
               <p className="text-xs font-medium text-[#1E5631] dark:text-[#6FD090]">
-                South Indian Family Kitchen Planner
+                South Indian Family Kitchen
                 <span aria-hidden="true"> · </span>
                 Auto-saved in session
               </p>
-              <h1 className="mt-2 font-display text-3xl font-semibold leading-tight tracking-tight text-[#171C18] text-balance sm:text-4xl dark:text-[#EFF3EF]">
-                Authentic homestyle meals, planned once for the whole week.
+              <h1 className="mt-1.5 font-display text-2xl font-semibold leading-tight tracking-tight text-[#171C18] sm:text-3xl dark:text-[#EFF3EF]">
+                Simple weekly meal prep, ready in one tap.
               </h1>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#545E56] sm:text-base dark:text-[#B1BCB3]">
-                Organize tiffin mornings, sambar lunches, and soaking schedules across Tamil, Kerala,
-                Karnataka, and Andhra dishes—then carry the same rotation straight into next week.
+              <p className="mt-1.5 max-w-xl text-sm text-[#545E56] dark:text-[#B1BCB3]">
+                Pick a quick preset or tap any dish to cook, swap, or start a timer. Your grocery
+                list updates automatically for {preferences.familyServings} servings.
               </p>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAutoPlan((v) => !v);
+                  setShowTemplates(false);
+                }}
+                aria-expanded={showAutoPlan}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#1E5631] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#174426] active:scale-[0.98] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Auto-Plan Easy Week</span>
+              </button>
+
               <button
                 type="button"
                 onClick={onNavigateToGroceries}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#1E5631] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#174426] active:scale-[0.98] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3.5 py-2 text-sm font-semibold text-[#171C18] transition-colors hover:bg-[#EFF2EE] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:bg-[#2A332D]"
               >
-                <ShoppingBasket className="h-4 w-4" aria-hidden="true" />
-                <span>Open Weekly Groceries</span>
+                <ShoppingBasket className="h-4 w-4 text-[#1E5631] dark:text-[#6FD090]" aria-hidden="true" />
+                <span>Groceries</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyNext}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-4 py-2.5 text-sm font-semibold text-[#171C18] transition-colors hover:bg-[#EFF2EE] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:bg-[#2A332D]"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3.5 py-2 text-sm font-semibold text-[#171C18] transition-colors hover:bg-[#EFF2EE] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:bg-[#2A332D]"
               >
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Copy Plan to Next Week</span>
+                <Copy className="h-4 w-4 text-[#545E56] dark:text-[#A3AEA5]" aria-hidden="true" />
+                <span>Copy to Next Week</span>
               </button>
             </div>
           </div>
 
-          <div className="relative min-h-[220px] lg:col-span-6 lg:min-h-[300px]">
+          <div className="relative hidden min-h-[180px] lg:col-span-4 lg:block">
             {!heroImgFailed ? (
               <img
                 src={HERO_IMAGE}
@@ -247,43 +347,70 @@ export function PlannerView({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="flex h-full min-h-[220px] items-center justify-center bg-[#EDF2EC] p-6 text-center dark:bg-[#1C271F]">
-                <p className="font-display text-lg text-[#1E5631] dark:text-[#6FD090]">
-                  Adukkalai · Authentic South Indian Meal Prep
+              <div className="flex h-full items-center justify-center bg-[#EDF2EC] p-5 text-center dark:bg-[#1C271F]">
+                <p className="font-display text-base text-[#1E5631] dark:text-[#6FD090]">
+                  Adukkalai Kitchen
                 </p>
               </div>
             )}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent"
             />
-            <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 text-xs font-medium text-white">
-              <span className="truncate">Anjaraipetti · Sambar · Tiffin Prep</span>
+            <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2 text-xs font-medium text-white">
+              <span className="truncate">Homestyle Tiffin & Sambar</span>
               <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-                {plannedCount}/21 meals planned
+                {plannedCount}/21 meals
               </span>
             </div>
           </div>
         </div>
+
+        {/* One-Tap Auto-Plan Preset Strip */}
+        {showAutoPlan && (
+          <div className="border-t border-[#ECEFEA] bg-[#F8F9F7] p-4 sm:px-6 dark:border-[#262F29] dark:bg-[#141A16]">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#171C18] dark:text-[#EFF3EF]">
+                Choose a style to auto-fill {activeWeek === 'thisWeek' ? 'This Week' : 'Next Week'} in one tap:
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAutoPlan(false)}
+                className="text-xs font-semibold text-[#545E56] hover:text-[#171C18] cursor-pointer dark:text-[#A3AEA5] dark:hover:text-[#EFF3EF]"
+              >
+                Close
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {AUTO_PLAN_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  onClick={() => handleAutoPlan(preset.key, preset.title)}
+                  className="flex flex-col items-start rounded-xl border border-[#DCE3DB] bg-white p-3 text-left transition-colors hover:border-[#1E5631] hover:bg-[#F2F7F3] cursor-pointer dark:border-[#2C3630] dark:bg-[#191F1B] dark:hover:border-[#5CC27E] dark:hover:bg-[#1F2A22]"
+                >
+                  <span className="text-sm font-semibold text-[#171C18] dark:text-[#EFF3EF]">
+                    {preset.title}
+                  </span>
+                  <span className="mt-0.5 text-xs text-[#545E56] dark:text-[#A3AEA5]">
+                    {preset.subtitle}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* Compact Collapsible Dietary Filter Bar */}
-      <DietaryFilterBar
-        preferences={preferences}
-        onUpdatePreferences={onUpdatePreferences}
-        compact
-      />
-
-      {/* Week Switcher & Template Controls */}
-      <section aria-label="Weekly schedule controls" className="space-y-4">
+      {/* Streamlined Controls Row: Week Switcher + Collapsible Templates + Compact Dietary Preferences */}
+      <section aria-label="Weekly schedule controls" className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Week Toggle */}
           <div className="inline-flex w-full items-center gap-1 rounded-xl border border-[#E4E8E2] bg-[#EFF2EE] p-1 sm:w-auto dark:border-[#2A332D] dark:bg-[#161C18]">
             <button
               type="button"
               onClick={() => onChangeWeek('thisWeek')}
               aria-pressed={activeWeek === 'thisWeek'}
-              className={`min-h-[42px] flex-1 rounded-lg px-4 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer sm:flex-none ${
+              className={`min-h-[40px] flex-1 rounded-lg px-4 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer sm:flex-none ${
                 activeWeek === 'thisWeek'
                   ? 'bg-white text-[#171C18] shadow-xs dark:bg-[#263029] dark:text-[#EFF3EF]'
                   : 'text-[#545E56] hover:text-[#171C18] dark:text-[#96A298] dark:hover:text-[#EFF3EF]'
@@ -295,7 +422,7 @@ export function PlannerView({
               type="button"
               onClick={() => onChangeWeek('nextWeek')}
               aria-pressed={activeWeek === 'nextWeek'}
-              className={`min-h-[42px] flex-1 rounded-lg px-4 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer sm:flex-none ${
+              className={`min-h-[40px] flex-1 rounded-lg px-4 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer sm:flex-none ${
                 activeWeek === 'nextWeek'
                   ? 'bg-white text-[#171C18] shadow-xs dark:bg-[#263029] dark:text-[#EFF3EF]'
                   : 'text-[#545E56] hover:text-[#171C18] dark:text-[#96A298] dark:hover:text-[#EFF3EF]'
@@ -305,85 +432,77 @@ export function PlannerView({
             </button>
           </div>
 
-          {/* Template & Reuse Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowTemplateForm((v) => !v)}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-[#DDE3DC] bg-white px-3.5 text-xs font-semibold text-[#171C18] hover:bg-[#F4F6F3] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#191F1B] dark:text-[#EFF3EF] dark:hover:bg-[#222A25]"
-            >
-              <BookmarkPlus className="h-4 w-4 text-[#1E5631] dark:text-[#6FD090]" aria-hidden="true" />
-              <span>Save Week as Template</span>
-            </button>
-
-            {templates.length > 0 && (
-              <div className="flex items-center gap-2">
-                <label htmlFor="apply-template-select" className="sr-only">
-                  Apply saved weekly template
-                </label>
-                <select
-                  id="apply-template-select"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const found = templates.find((t) => t.id === e.target.value);
-                    if (found) {
-                      handleApplyTemplate(found);
-                      e.target.value = '';
-                    }
-                  }}
-                  className="min-h-[42px] rounded-lg border border-[#DDE3DC] bg-white px-3 text-xs font-semibold text-[#171C18] cursor-pointer dark:border-[#2F3A33] dark:bg-[#191F1B] dark:text-[#EFF3EF]"
-                >
-                  <option value="" disabled>
-                    Reuse saved template...
-                  </option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <button
+            type="button"
+            onClick={() => setShowTemplates((v) => !v)}
+            aria-expanded={showTemplates}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[#DDE3DC] bg-white px-3.5 text-xs font-semibold text-[#171C18] hover:bg-[#F4F6F3] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#191F1B] dark:text-[#EFF3EF] dark:hover:bg-[#222A25]"
+          >
+            <Bookmark className="h-3.5 w-3.5 text-[#1E5631] dark:text-[#6FD090]" aria-hidden="true" />
+            <span>Saved Templates ({templates.length})</span>
+            {showTemplates ? (
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-          </div>
+          </button>
         </div>
 
-        {showTemplateForm && (
-          <form
-            onSubmit={handleTemplateSubmit}
-            className="flex flex-col gap-2 rounded-xl border border-[#DCE5DC] bg-white p-4 sm:flex-row sm:items-center dark:border-[#2A332D] dark:bg-[#191F1B]"
-          >
-            <label
-              htmlFor="template-name-input"
-              className="text-xs font-semibold text-[#171C18] whitespace-nowrap dark:text-[#EFF3EF]"
+        {/* Collapsible Templates Drawer */}
+        {showTemplates && (
+          <div className="space-y-3 rounded-xl border border-[#DCE5DC] bg-white p-4 dark:border-[#2A332D] dark:bg-[#191F1B]">
+            <form
+              onSubmit={handleTemplateSubmit}
+              className="flex flex-col gap-2 sm:flex-row sm:items-center"
             >
-              Template name:
-            </label>
-            <input
-              id="template-name-input"
-              type="text"
-              required
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="e.g. School Week Rotation or Festival Week"
-              className="min-h-[42px] flex-1 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3 text-sm text-[#171C18] focus:border-[#1E5631] focus:bg-white focus:outline-none dark:border-[#2F3A33] dark:bg-[#131815] dark:text-[#EFF3EF] dark:placeholder:text-[#6E7A71] dark:focus:border-[#5CC27E]"
-            />
-            <div className="flex gap-2">
+              <label
+                htmlFor="template-name-input"
+                className="text-xs font-semibold text-[#171C18] whitespace-nowrap dark:text-[#EFF3EF]"
+              >
+                Save current week:
+              </label>
+              <input
+                id="template-name-input"
+                type="text"
+                required
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="e.g. School Week Rotation"
+                className="min-h-[40px] flex-1 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3 text-sm text-[#171C18] focus:border-[#1E5631] focus:bg-white focus:outline-none dark:border-[#2F3A33] dark:bg-[#131815] dark:text-[#EFF3EF] dark:placeholder:text-[#6E7A71] dark:focus:border-[#5CC27E]"
+              />
               <button
                 type="submit"
-                className="min-h-[42px] rounded-lg bg-[#1E5631] px-4 text-xs font-semibold text-white hover:bg-[#174426] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
+                className="min-h-[40px] rounded-lg bg-[#1E5631] px-4 text-xs font-semibold text-white hover:bg-[#174426] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
               >
                 Save Template
               </button>
-              <button
-                type="button"
-                onClick={() => setShowTemplateForm(false)}
-                className="min-h-[42px] rounded-lg border border-[#DDE3DC] px-3 text-xs font-semibold text-[#545E56] hover:bg-[#F4F6F3] cursor-pointer dark:border-[#2F3A33] dark:text-[#A3AEA5] dark:hover:bg-[#222A25]"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+            </form>
+
+            {templates.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-[#ECEFEA] pt-3 dark:border-[#262F29]">
+                <span className="text-xs font-medium text-[#545E56] dark:text-[#A3AEA5]">
+                  Load saved:
+                </span>
+                {templates.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleApplyTemplate(t)}
+                    className="min-h-[36px] rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3 text-xs font-semibold text-[#171C18] hover:border-[#1E5631] hover:text-[#1E5631] cursor-pointer dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:border-[#5CC27E] dark:hover:text-[#6FD090]"
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
+
+        <DietaryFilterBar
+          preferences={preferences}
+          onUpdatePreferences={onUpdatePreferences}
+          compact
+        />
 
         {statusFeedback && (
           <div
@@ -395,21 +514,20 @@ export function PlannerView({
           </div>
         )}
 
-        {/* Next Week Empty Helper */}
         {activeWeek === 'nextWeek' && plannedCount === 0 && (
           <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#DCE5DC] bg-white p-5 sm:flex-row sm:items-center dark:border-[#2A332D] dark:bg-[#191F1B]">
             <div>
               <h2 className="font-display text-lg font-semibold text-[#171C18] dark:text-[#EFF3EF]">
-                Next week is ready for your family rotation
+                Next week is wide open
               </h2>
               <p className="mt-1 text-sm text-[#545E56] dark:text-[#A3AEA5]">
-                Carry over this week’s meals in one tap, or start assigning fresh recipes below.
+                Copy this week’s menu in one tap, or use Auto-Plan Easy Week above.
               </p>
             </div>
             <button
               type="button"
               onClick={handleCopyNext}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#1E5631] px-4 text-sm font-semibold text-white hover:bg-[#174426] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#1E5631] px-4 text-sm font-semibold text-white hover:bg-[#174426] cursor-pointer whitespace-nowrap dark:bg-[#256B3D] dark:hover:bg-[#2D7E49]"
             >
               <span>Copy This Week’s Plan</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -418,10 +536,10 @@ export function PlannerView({
         )}
       </section>
 
-      {/* Main Content Split: 7-Day Planner + Prep-Ahead Soaking Schedule */}
+      {/* Main Content Split: 7-Day Planner + Concise Soak & Prep Ahead */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          {/* Mobile Horizontal Day Selector (Thumb-friendly single-day focus) */}
+          {/* Mobile Horizontal Day Selector (Opens on Today automatically) */}
           <div
             className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar md:hidden"
             role="tablist"
@@ -429,6 +547,7 @@ export function PlannerView({
           >
             {DAY_ORDER.map((day) => {
               const isSelected = selectedMobileDay === day.key;
+              const isToday = activeWeek === 'thisWeek' && day.key === todayKey;
               const dayCount = MEAL_SLOTS.filter((s) => Boolean(weekPlan[day.key][s.key])).length;
               return (
                 <button
@@ -440,6 +559,8 @@ export function PlannerView({
                   className={`flex min-h-[54px] min-w-[60px] flex-col items-center justify-center rounded-xl border px-3 transition-colors shrink-0 cursor-pointer ${
                     isSelected
                       ? 'border-[#1E5631] bg-[#1E5631] text-white dark:border-[#2B7A46] dark:bg-[#256B3D]'
+                      : isToday
+                      ? 'border-[#1E5631]/45 bg-[#EDF5EE] text-[#171C18] dark:border-[#499C66]/55 dark:bg-[#1A291F] dark:text-[#EFF3EF]'
                       : 'border-[#E4E8E2] bg-white text-[#343C36] dark:border-[#2A332D] dark:bg-[#191F1B] dark:text-[#D5DDD7]'
                   }`}
                 >
@@ -463,66 +584,54 @@ export function PlannerView({
           </div>
         </div>
 
-        {/* Right Rail: Soak, Ferment & Batch Prep Schedule */}
-        <aside className="lg:col-span-4 space-y-5">
+        {/* Right Rail: Concise Soak & Prep Ahead */}
+        <aside className="lg:col-span-4 space-y-4">
           <div className="rounded-2xl border border-[#E4E8E2] bg-white p-5 dark:border-[#2A332D] dark:bg-[#191F1B]">
             <div className="flex items-center justify-between gap-2 border-b border-[#ECEFEA] pb-3 dark:border-[#262F29]">
               <h2 className="font-display text-lg font-semibold text-[#171C18] dark:text-[#EFF3EF]">
-                Soak & Batch Prep Ahead
+                Soak & Prep Reminders
               </h2>
               <Clock className="h-4 w-4 text-[#1E5631] dark:text-[#6FD090]" aria-hidden="true" />
             </div>
 
             {prepAheadTasks.length === 0 ? (
               <p className="mt-4 text-sm text-[#545E56] dark:text-[#A3AEA5]">
-                No overnight soaking required for the currently planned meals. Add Masala Dosa,
-                Puttu & Kadala, or Pesarattu to see automatic night-before reminders.
+                No overnight soaking needed for your current menu—everything cooks fresh when you
+                are ready.
               </p>
             ) : (
-              <ul className="mt-4 divide-y divide-[#ECEFEA] dark:divide-[#262F29]">
-                {prepAheadTasks.map((task) => (
-                  <li key={task.id} className="py-3.5 first:pt-0 last:pb-0">
-                    <p className="text-xs font-semibold text-[#1E5631] dark:text-[#6FD090]">
-                      Before {task.dayLabel} {task.mealLabel}
-                      <span aria-hidden="true"> · </span>
-                      {task.previousDayLabel}
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-[#171C18] dark:text-[#EFF3EF]">
-                      {task.recipeTitle}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#545E56] dark:text-[#A3AEA5]">
-                      {task.note}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+              <>
+                <ul className="mt-4 divide-y divide-[#ECEFEA] dark:divide-[#262F29]">
+                  {visiblePrepTasks.map((task) => (
+                    <li key={task.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-xs font-semibold text-[#1E5631] dark:text-[#6FD090]">
+                        {task.previousDayLabel}
+                        <span aria-hidden="true"> · </span>
+                        {task.dayLabel}
+                      </p>
+                      <p className="mt-0.5 text-sm font-semibold text-[#171C18] dark:text-[#EFF3EF]">
+                        {task.recipeTitle}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#545E56] dark:text-[#A3AEA5]">
+                        {task.note}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
 
-          <div className="rounded-2xl border border-[#E4E8E2] bg-white p-5 dark:border-[#2A332D] dark:bg-[#191F1B]">
-            <h2 className="font-display text-lg font-semibold text-[#171C18] dark:text-[#EFF3EF]">
-              Weekly Kitchen Summary
-            </h2>
-            <dl className="mt-4 divide-y divide-[#ECEFEA] text-sm dark:divide-[#262F29]">
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#545E56] dark:text-[#A3AEA5]">Planned meals</dt>
-                <dd className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
-                  {plannedCount} / 21
-                </dd>
-              </div>
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#545E56] dark:text-[#A3AEA5]">Family serving scale</dt>
-                <dd className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
-                  {preferences.familyServings} people
-                </dd>
-              </div>
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-[#545E56] dark:text-[#A3AEA5]">Saved templates</dt>
-                <dd className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
-                  {templates.length}
-                </dd>
-              </div>
-            </dl>
+                {prepAheadTasks.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPrep((v) => !v)}
+                    className="mt-3 inline-flex min-h-[38px] w-full items-center justify-center rounded-lg border border-[#E4E8E2] bg-[#F8F9F7] px-3 text-xs font-semibold text-[#1E5631] hover:bg-[#EFF5F0] cursor-pointer dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#6FD090] dark:hover:bg-[#2A332D]"
+                  >
+                    {showAllPrep
+                      ? 'Show fewer reminders'
+                      : `Show all ${prepAheadTasks.length} reminders`}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </aside>
       </div>

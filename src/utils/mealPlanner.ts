@@ -385,3 +385,87 @@ export function formatGroceryListPlainText(
   }
   return lines.join('\n').trim();
 }
+
+export type QuickPlanPreset = 'easy30' | 'classic' | 'kidFriendly' | 'jain';
+
+const JS_DAY_TO_KEY: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+export function getTodayDayKey(date: Date = new Date()): DayKey {
+  return JS_DAY_TO_KEY[date.getDay()] ?? 'mon';
+}
+
+export function buildQuickWeekPlan(
+  recipes: Recipe[],
+  preferences: DietaryPreferences,
+  preset: QuickPlanPreset
+): WeekPlan {
+  const effectivePrefs: DietaryPreferences = {
+    ...preferences,
+    activeTags: [...preferences.activeTags],
+  };
+
+  if (preset === 'easy30' && !effectivePrefs.activeTags.includes('quickUnder30')) {
+    effectivePrefs.activeTags.push('quickUnder30');
+  } else if (preset === 'kidFriendly') {
+    if (!effectivePrefs.activeTags.includes('kidFriendly')) {
+      effectivePrefs.activeTags.push('kidFriendly');
+    }
+    effectivePrefs.maxSpiceLevel = 'Mild';
+  } else if (preset === 'jain' && !effectivePrefs.activeTags.includes('jain')) {
+    effectivePrefs.activeTags.push('jain');
+  }
+
+  const pickPoolForSlot = (slot: MealSlotKey): Recipe[] => {
+    const strictMatch = filterRecipes(recipes, effectivePrefs, { mealType: slot });
+    if (strictMatch.length > 0) return strictMatch;
+
+    // Relax only preset tag if user's existing preferences were very narrow
+    const userPrefMatch = filterRecipes(recipes, preferences, { mealType: slot });
+    if (userPrefMatch.length > 0) return userPrefMatch;
+
+    // Final fallback: any recipe suitable for that meal slot
+    const slotAny = recipes.filter((r) => r.mealTypes.includes(slot));
+    return slotAny.length > 0 ? slotAny : recipes;
+  };
+
+  const pools: Record<MealSlotKey, Recipe[]> = {
+    breakfast: pickPoolForSlot('breakfast'),
+    lunch: pickPoolForSlot('lunch'),
+    dinner: pickPoolForSlot('dinner'),
+  };
+
+  const plan: WeekPlan = {
+    mon: { breakfast: null, lunch: null, dinner: null },
+    tue: { breakfast: null, lunch: null, dinner: null },
+    wed: { breakfast: null, lunch: null, dinner: null },
+    thu: { breakfast: null, lunch: null, dinner: null },
+    fri: { breakfast: null, lunch: null, dinner: null },
+    sat: { breakfast: null, lunch: null, dinner: null },
+    sun: { breakfast: null, lunch: null, dinner: null },
+  };
+
+  const offsets: Record<MealSlotKey, number> = {
+    breakfast: 0,
+    lunch: 1,
+    dinner: 2,
+  };
+
+  DAY_ORDER.forEach((day, dayIndex) => {
+    const usedToday = new Set<string>();
+    for (const slot of MEAL_SLOTS) {
+      const pool = pools[slot.key];
+      if (pool.length === 0) continue;
+
+      let chosen = pool[(dayIndex + offsets[slot.key]) % pool.length];
+      if (usedToday.has(chosen.id) && pool.length > 1) {
+        const alternative = pool.find((r) => !usedToday.has(r.id));
+        if (alternative) chosen = alternative;
+      }
+      plan[day.key][slot.key] = chosen.id;
+      usedToday.add(chosen.id);
+    }
+  });
+
+  return plan;
+}
+

@@ -153,39 +153,55 @@ export function GroceryView({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
           {/* Toolbar Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E4E8E2] bg-white px-4 py-3.5 sm:px-5 dark:border-[#2A332D] dark:bg-[#191F1B]">
-            <div className="text-sm text-[#303832] dark:text-[#B1BCB3]">
-              <span className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
-                {checkedCount}
-              </span>{' '}
-              of{' '}
-              <span className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
-                {visibleItems.length}
-              </span>{' '}
-              items in basket
-            </div>
+          <div className="space-y-3 rounded-2xl border border-[#E4E8E2] bg-white px-4 py-3.5 sm:px-5 dark:border-[#2A332D] dark:bg-[#191F1B]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm text-[#303832] dark:text-[#B1BCB3]">
+                <span className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
+                  {checkedCount}
+                </span>{' '}
+                of{' '}
+                <span className="font-mono font-semibold tabular-nums text-[#171C18] dark:text-[#EFF3EF]">
+                  {visibleItems.length}
+                </span>{' '}
+                items in basket
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={hidePantryStaples}
-                onClick={onToggleHidePantry}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3 text-xs font-semibold text-[#171C18] hover:bg-[#EFF2EE] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:bg-[#2A332D]"
-              >
-                <span>{hidePantryStaples ? 'Showing Fresh & Key Only' : 'Hide Spice Box Staples'}</span>
-              </button>
-
-              {checkedCount > 0 && (
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={onClearChecked}
-                  className="min-h-[40px] rounded-lg px-3 text-xs font-semibold text-[#545E56] underline underline-offset-4 hover:text-[#171C18] cursor-pointer whitespace-nowrap dark:text-[#A3AEA5] dark:hover:text-[#EFF3EF]"
+                  role="switch"
+                  aria-checked={hidePantryStaples}
+                  onClick={onToggleHidePantry}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#DDE3DC] bg-[#F8F9F7] px-3 text-xs font-semibold text-[#171C18] hover:bg-[#EFF2EE] cursor-pointer whitespace-nowrap dark:border-[#2F3A33] dark:bg-[#222924] dark:text-[#EFF3EF] dark:hover:bg-[#2A332D]"
                 >
-                  Uncheck all
+                  <span>
+                    {hidePantryStaples ? 'Show Spice Box Staples' : 'Hide Spice Box Staples'}
+                  </span>
                 </button>
-              )}
+
+                {checkedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearChecked}
+                    className="min-h-[40px] rounded-lg px-3 text-xs font-semibold text-[#545E56] underline underline-offset-4 hover:text-[#171C18] cursor-pointer whitespace-nowrap dark:text-[#A3AEA5] dark:hover:text-[#EFF3EF]"
+                  >
+                    Uncheck all
+                  </button>
+                )}
+              </div>
             </div>
+
+            {visibleItems.length > 0 && (
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECEFEA] dark:bg-[#232C26]"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-full bg-[#1E5631] transition-all duration-300 dark:bg-[#5CC27E]"
+                  style={{ width: `${Math.round((checkedCount / visibleItems.length) * 100)}%` }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Aisle-Grouped List */}

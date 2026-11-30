@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { DEFAULT_THIS_WEEK_PLAN, EMPTY_WEEK_PLAN, SOUTH_INDIAN_RECIPES } from '../data/recipes';
 import {
   aggregateGroceryList,
+  buildQuickWeekPlan,
   copyWeekPlan,
   countPlannedMeals,
   derivePrepAheadTasks,
   filterRecipes,
   formatQuantity,
   getDietaryConflicts,
+  getTodayDayKey,
   scaleQuantity,
 } from './mealPlanner';
 import { DietaryPreferences } from '../types';
@@ -137,3 +139,36 @@ test('copyWeekPlan clones independently without mutating source', () => {
   assert.equal(DEFAULT_THIS_WEEK_PLAN.mon.breakfast, 'soft-idli-sambar');
   assert.equal(countPlannedMeals(clone), countPlannedMeals(DEFAULT_THIS_WEEK_PLAN) - 1);
 });
+
+test('buildQuickWeekPlan fills all 21 slots respecting preset dietary goals', () => {
+  const quickPlan = buildQuickWeekPlan(SOUTH_INDIAN_RECIPES, basePrefs, 'easy30');
+  assert.equal(countPlannedMeals(quickPlan), 21);
+
+  const recipeById = new Map(SOUTH_INDIAN_RECIPES.map((r) => [r.id, r]));
+  for (const dayMeals of Object.values(quickPlan)) {
+    for (const id of Object.values(dayMeals)) {
+      const recipe = id ? recipeById.get(id) : null;
+      assert.ok(recipe, 'Planned recipe must exist');
+      assert.ok(
+        recipe.dietaryTags.includes('quickUnder30'),
+        `Quick week preset should select quickUnder30 recipes, got ${recipe.title}`
+      );
+    }
+  }
+
+  const jainPlan = buildQuickWeekPlan(SOUTH_INDIAN_RECIPES, basePrefs, 'jain');
+  assert.equal(countPlannedMeals(jainPlan), 21);
+  for (const dayMeals of Object.values(jainPlan)) {
+    for (const id of Object.values(dayMeals)) {
+      const recipe = id ? recipeById.get(id) : null;
+      assert.ok(recipe && !recipe.containsOnionGarlic, 'Jain preset must avoid onion and garlic');
+    }
+  }
+});
+
+test('getTodayDayKey maps Date weekdays accurately', () => {
+  assert.equal(getTodayDayKey(new Date('2026-11-29T12:00:00')), 'sun');
+  assert.equal(getTodayDayKey(new Date('2026-11-30T12:00:00')), 'mon');
+  assert.equal(getTodayDayKey(new Date('2026-12-02T12:00:00')), 'wed');
+});
+

@@ -35,7 +35,7 @@ export function createDefaultSessionData(): FamilySessionData {
       thisWeek: [],
       nextWeek: [],
     },
-    hidePantryStaples: false,
+    hidePantryStaples: true,
     timers: [],
     updatedAt: now,
   };

@@ -13,8 +13,10 @@ import {
 } from './types';
 import {
   aggregateGroceryList,
+  buildQuickWeekPlan,
   copyWeekPlan,
   countPlannedMeals,
+  QuickPlanPreset,
 } from './utils/mealPlanner';
 import {
   createDefaultSessionData,
@@ -46,13 +48,13 @@ const THEME_STORAGE_KEY = 'adukkalai_theme_v1';
 
 function loadInitialTheme(): 'light' | 'dark' {
   try {
-    if (typeof window === 'undefined') return 'light';
+    if (typeof window === 'undefined') return 'dark';
     const saved =
       window.sessionStorage.getItem(THEME_STORAGE_KEY) ||
       window.localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 
@@ -256,6 +258,16 @@ export default function App() {
         },
       };
     });
+  };
+
+  const handleAutoPlanWeek = (preset: QuickPlanPreset) => {
+    updateActiveSession((prev) => ({
+      ...prev,
+      plans: {
+        ...prev.plans,
+        [activeWeek]: buildQuickWeekPlan(SOUTH_INDIAN_RECIPES, prev.preferences, preset),
+      },
+    }));
   };
 
   const handleToggleGroceryItem = (key: string) => {
@@ -473,6 +485,10 @@ export default function App() {
             onCopyThisWeekToNext={handleCopyThisWeekToNext}
             onSaveTemplate={handleSaveTemplate}
             onApplyTemplate={handleApplyTemplate}
+            onAutoPlanWeek={handleAutoPlanWeek}
+            onQuickStartTimer={(label, mins, recipeTitle) =>
+              handleStartTimer(label, mins, recipeTitle)
+            }
             onNavigateToGroceries={() => setActiveTab('groceries')}
           />
         )}

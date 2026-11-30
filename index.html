@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -25,7 +25,9 @@
       (function () {
         try {
           var saved = sessionStorage.getItem('adukkalai_theme_v1') || localStorage.getItem('adukkalai_theme_v1');
-          if (saved === 'dark') {
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {}
